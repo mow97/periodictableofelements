@@ -105,7 +105,19 @@
             header, .below { align-items: stretch; flex-direction: column; }
             .controls { width: 100%; }
             input { flex: 1; width: auto; }
+            select { flex: 1; min-width: 0; }
             .details { width: 100%; }
+            .periodic-table {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                grid-template-rows: none;
+                grid-auto-rows: 88px;
+                min-width: 0;
+            }
+            .periodic-table .element {
+                grid-row: auto !important;
+                grid-column: auto !important;
+            }
+            .periodic-table .series-label { display: none; }
         }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
     </style>
