@@ -142,6 +142,11 @@ const table = document.querySelector("#periodic-table");
 const search = document.querySelector("#search");
 const categoryFilter = document.querySelector("#category");
 const details = document.querySelector("#details");
+const detailsBackdrop = document.querySelector("#details-backdrop");
+const detailsTitle = document.querySelector("#details-title");
+const detailsSubtitle = document.querySelector("#details-subtitle");
+const detailsCopy = document.querySelector("#details-copy");
+const detailsProperties = document.querySelector("#details-properties");
 const elementButtons = [];
 
 categories.forEach(category => {
@@ -163,6 +168,7 @@ table.insertAdjacentHTML("beforeend", `
 
 rawElements.forEach(element => {
     const category = categoryByNumber.get(element.number);
+    const properties = window.elementDetails[element.number - 1];
     const period = element.number <= 2 ? 1
         : element.number <= 10 ? 2
             : element.number <= 18 ? 3
@@ -192,10 +198,134 @@ rawElements.forEach(element => {
     button.addEventListener("click", () => {
         document.querySelector(".element.selected")?.classList.remove("selected");
         button.classList.add("selected");
-        details.innerHTML = `<h2 class="details-title">${element.name} <span style="color:${category.color}">(${element.symbol})</span></h2><p class="details-copy">Atomic number: ${element.number} · Atomic mass: ${element.mass} · ${category.name}</p>`;
+        showElementDetails(element, category, properties, button);
     });
     table.append(button);
     elementButtons.push(button);
+});
+
+function addDetail(label, value, className = "") {
+    const item = document.createElement("div");
+    item.className = `detail-item ${className}`.trim();
+
+    const name = document.createElement("span");
+    name.className = "detail-label";
+    name.textContent = label;
+    const content = document.createElement("span");
+    content.className = "detail-value";
+    content.textContent = value;
+
+    item.append(name, content);
+    detailsProperties.append(item);
+}
+
+function formatTemperature(kelvin) {
+    const celsius = (kelvin - 273.15).toFixed(2);
+    return `${celsius} °C (${kelvin} K)`;
+}
+
+function showElementDetails(element, category, properties, button) {
+    const isFBlock = (element.number >= 57 && element.number <= 71)
+        || (element.number >= 89 && element.number <= 103);
+    const isEstimated = element.number >= 104;
+
+    detailsTitle.textContent = element.name;
+    detailsTitle.style.color = category.color;
+    detailsSubtitle.textContent = `${element.symbol} · ${category.name}`;
+    detailsCopy.textContent = `Atomic number: ${element.number} · Atomic mass: ${element.mass}`;
+    detailsProperties.replaceChildren();
+    detailsProperties.hidden = false;
+
+    addDetail("Group", isFBlock ? "f-block" : String(getGroup(element.number)));
+    addDetail("Period", String(getPeriod(element.number)));
+    addDetail("Phase at room temperature", `${properties.phase}${isEstimated ? " (predicted)" : ""}`);
+    addDetail("Electrons per shell", properties.shells.join(", "));
+    addDetail("Electron configuration", properties.electronConfiguration);
+    addDetail("Melting point", properties.meltingPointK === null
+        ? "Not available"
+        : `${formatTemperature(properties.meltingPointK)}${isEstimated ? " (estimated)" : ""}`);
+    addDetail("Boiling point", properties.boilingPointK === null
+        ? "Not available"
+        : `${formatTemperature(properties.boilingPointK)}${isEstimated ? " (estimated)" : ""}`);
+
+    if (properties.density !== null) {
+        const density = Number(properties.density).toLocaleString("en", { maximumSignificantDigits: 4 });
+        const unit = properties.densityUnit === "g/cm3" ? "g/cm³" : properties.densityUnit;
+        addDetail("Density", `${density} ${unit}`);
+    }
+    if (properties.electronegativity !== null) {
+        addDetail("Electronegativity (Pauling)", String(properties.electronegativity));
+    }
+    if (properties.discoveredBy) {
+        addDetail("Discovered by", properties.discoveredBy);
+    }
+
+    const note = document.createElement("p");
+    note.className = "details-copy details-note";
+    note.textContent = isEstimated || properties.electronConfiguration.includes("*")
+        ? "Properties of superheavy elements are theoretical estimates; * marks an unconfirmed electron configuration."
+        : "Melting and boiling points are shown in °C and K.";
+    detailsProperties.append(note);
+
+    if (properties.source && properties.source.startsWith("https://")) {
+        const sourceItem = document.createElement("div");
+        sourceItem.className = "detail-item detail-source";
+        const link = document.createElement("a");
+        link.className = "detail-value";
+        link.href = properties.source;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "View element source";
+        sourceItem.append(link);
+        detailsProperties.append(sourceItem);
+    }
+
+    const isMobile = window.matchMedia("(max-width: 760px)").matches;
+    details.classList.toggle("open", isMobile);
+    detailsBackdrop.classList.toggle("open", isMobile);
+    details.setAttribute("aria-modal", String(isMobile));
+    if (isMobile) {
+        document.querySelector("#details-close").focus({ preventScroll: true });
+    }
+}
+
+function getPeriod(number) {
+    if (number <= 2) return 1;
+    if (number <= 10) return 2;
+    if (number <= 18) return 3;
+    if (number <= 36) return 4;
+    if (number <= 54) return 5;
+    if (number <= 86) return 6;
+    return 7;
+}
+
+function getGroup(number) {
+    const period = getPeriod(number);
+    if (period === 1) return number === 1 ? 1 : 18;
+    if (period === 2 || period === 3) {
+        return number <= (period === 2 ? 4 : 12)
+            ? number - (period === 2 ? 2 : 10)
+            : number + 8;
+    }
+    if (period === 4) return number - 18;
+    if (period === 5) return number - 36;
+    if (period === 6) return number >= 72 ? number - 68 : number - 54;
+    return number >= 104 ? number - 100 : number - 86;
+}
+
+function closeElementDetails() {
+    details.classList.remove("open");
+    detailsBackdrop.classList.remove("open");
+    details.setAttribute("aria-modal", "false");
+    document.querySelector(".element.selected")?.focus({ preventScroll: true });
+}
+
+document.querySelector("#details-close").addEventListener("click", closeElementDetails);
+detailsBackdrop.addEventListener("click", closeElementDetails);
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && details.classList.contains("open")) {
+        closeElementDetails();
+    }
 });
 
 function filterElements() {
